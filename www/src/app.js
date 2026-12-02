@@ -202,6 +202,7 @@ function vistaAjustes() {
         .join('')}
       <button class="btn btn--fantasma" data-action="permiso">Permitir notificaciones</button>
       ${esNativo() ? '<button class="btn btn--fantasma" data-action="probar">Probar un aviso (10 s)</button>' : ''}
+      <p class="nota">Si el aviso no llega, revisa en el sistema: Ajustes → Apps → Ritmos → Notificaciones y alarmas.</p>
     </section>
 
     <section class="bloque">
