@@ -1,0 +1,13 @@
+{
+  "appId": "cl.ritmos.app",
+  "appName": "Ritmos",
+  "webDir": "www",
+  "backgroundColor": "#FAF6F1",
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 350,
+      "backgroundColor": "#FAF6F1",
+      "showSpinner": false
+    }
+  }
+}
