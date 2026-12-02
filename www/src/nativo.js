@@ -95,25 +95,39 @@ export async function programarAvisos(datos) {
 
 export async function probarAviso() {
   const LN = await notificaciones();
-  if (!LN) return { ok: false, error: 'Solo funciona en el teléfono' };
+  if (!LN) return { ok: false, error: 'Sin puente nativo' };
   try {
     let p = await LN.checkPermissions();
     if (p.display !== 'granted') p = await LN.requestPermissions();
     if (p.display !== 'granted') return { ok: false, error: 'Notificaciones bloqueadas' };
+
+    try {
+      const x = await LN.checkExactNotificationSetting();
+      if (x && x.exact_alarm === 'denied') {
+        return { ok: false, error: 'Alarmas exactas denegadas', necesitaAlarmas: true };
+      }
+    } catch {
+      // en Android viejo no existe este ajuste
+    }
+
     await crearCanal(LN);
     const at = new Date(Date.now() + 15000);
-    await LN.schedule({
+    const tarea = LN.schedule({
       notifications: [
         {
           id: 19999,
           title: 'Ritmos',
           body: 'Así se va a ver el aviso. Toca para abrir.',
           schedule: { at, allowWhileIdle: true },
-          channelId: 'ritmos',
-          isExactMandatory: true
+          channelId: 'ritmos'
         }
       ]
     });
+    const res = await Promise.race([
+      tarea.then(() => ({ ok: true })),
+      new Promise((r) => setTimeout(() => r({ ok: false, error: 'El sistema no respondió' }), 8000))
+    ]);
+    if (!res.ok) return res;
     const pend = await LN.getPending();
     const enCola = (pend.notifications || []).filter((n) => n.id === 19999).length;
     return { ok: true, enCola };
@@ -124,9 +138,12 @@ export async function probarAviso() {
 
 export async function diagnostico() {
   const LN = await notificaciones();
-  if (!LN) return { nativo: false };
+  const plataforma = (window.Capacitor && window.Capacitor.getPlatform && window.Capacitor.getPlatform()) ||
+    (window.androidBridge ? 'android' : 'web');
   const r = {
-    nativo: true,
+    nativo: Boolean(LN),
+    puente: Boolean(window.Capacitor),
+    plataforma,
     permiso: null,
     exactas: null,
     canal: null,
@@ -134,6 +151,7 @@ export async function diagnostico() {
     proxima: null,
     error: null
   };
+  if (!LN) return r;
   try {
     const p = await LN.checkPermissions();
     r.permiso = p.display;

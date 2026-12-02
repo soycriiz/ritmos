@@ -524,6 +524,13 @@ select:focus {
   text-align: right;
 }
 
+.resultado {
+  margin: 10px 0 0;
+  min-height: 1em;
+  font-size: 12.5px;
+  color: var(--rose-2);
+}
+
 .hora {
   width: 104px;
   padding: 9px 10px;
