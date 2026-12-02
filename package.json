@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Ritmos — recordatorios de hábitos por intervalos (última vez + cada N días)",
   "scripts": {
-    "start": "python -m http.server 8787 --directory www",
+    "build": "esbuild www/src/app.js --bundle --format=esm --outfile=www/app.js --minify --target=es2020",
+    "start": "npm run build && python -m http.server 8787 --directory www",
     "test": "node --test tests/logica.test.mjs",
     "sync": "cap sync android",
     "iconos": "node scripts/iconos.mjs"
@@ -20,6 +21,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.0.0",
+    "esbuild": "^0.28.2",
     "jsdom": "^31.0.1",
     "sharp": "^0.35.6"
   }

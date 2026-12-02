@@ -2,9 +2,13 @@
 
 import { sumarDias, diasEntre, hoyISO } from './logica.js';
 
-const cap = () => (typeof window !== 'undefined' && window.Capacitor) || null;
-export const esNativo = () => Boolean(cap() && cap().isNativePlatform && cap().isNativePlatform());
-const plug = (n) => (cap() && cap().Plugins ? cap().Plugins[n] : null);
+export const esNativo = () => Boolean(window.Capacitor?.isNativePlatform?.());
+
+async function notificaciones() {
+  if (!esNativo()) return null;
+  const { LocalNotifications } = await import('@capacitor/local-notifications');
+  return LocalNotifications;
+}
 
 function fechaHora(fechaISO, hh, mm) {
   const [y, m, d] = fechaISO.split('-').map(Number);
@@ -12,7 +16,7 @@ function fechaHora(fechaISO, hh, mm) {
 }
 
 export async function pedirPermiso() {
-  const LN = plug('LocalNotifications');
+  const LN = await notificaciones();
   if (!LN) return false;
   try {
     let p = await LN.checkPermissions();
@@ -26,7 +30,7 @@ export async function pedirPermiso() {
 // Programa 14 días de avisos con el contenido real de cada día.
 // Un aviso solo existe si ese día hay algo que toca en su grupo.
 export async function programarAvisos(datos) {
-  const LN = plug('LocalNotifications');
+  const LN = await notificaciones();
   if (!LN) return;
   try {
     const p = await LN.checkPermissions();
@@ -82,7 +86,7 @@ export async function programarAvisos(datos) {
 }
 
 export async function probarAviso() {
-  const LN = plug('LocalNotifications');
+  const LN = await notificaciones();
   if (!LN) return false;
   const ok = await pedirPermiso();
   if (!ok) return false;
@@ -105,24 +109,22 @@ export async function probarAviso() {
 }
 
 export async function exportarJSON(nombre, texto) {
-  const FS = plug('Filesystem');
-  const SH = plug('Share');
-  if (esNativo() && FS) {
+  if (esNativo()) {
     try {
-      const res = await FS.writeFile({
+      const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
+      const res = await Filesystem.writeFile({
         path: nombre,
         data: texto,
-        directory: 'CACHE',
-        encoding: 'utf8'
+        directory: Directory.Cache,
+        encoding: Encoding.UTF8
       });
-      if (SH) {
-        await SH.share({
-          title: 'Respaldo de Ritmos',
-          url: res.uri,
-          dialogTitle: 'Guardar o compartir'
-        });
-        return;
-      }
+      const { Share } = await import('@capacitor/share');
+      await Share.share({
+        title: 'Respaldo de Ritmos',
+        url: res.uri,
+        dialogTitle: 'Guardar o compartir'
+      });
+      return;
     } catch (e) {
       console.warn('Exportación nativa falló, se usa descarga web', e);
     }

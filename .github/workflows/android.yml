@@ -36,6 +36,9 @@ jobs:
       - name: Dependencias web
         run: npm ci
 
+      - name: Armar la web
+        run: npm run build
+
       - name: Copiar web a Android
         run: npx cap sync android
 
