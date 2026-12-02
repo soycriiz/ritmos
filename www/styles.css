@@ -499,6 +499,31 @@ select:focus {
   font-size: 15px;
 }
 
+.diag {
+  display: grid;
+  gap: 0;
+  margin: 12px 0 4px;
+}
+
+.diag__fila {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.diag__fila span {
+  color: var(--muted);
+}
+
+.diag__fila b {
+  font-weight: 600;
+  text-align: right;
+}
+
 .hora {
   width: 104px;
   padding: 9px 10px;

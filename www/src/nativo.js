@@ -15,6 +15,21 @@ function fechaHora(fechaISO, hh, mm) {
   return new Date(y, m - 1, d, hh, mm, 0, 0);
 }
 
+async function crearCanal(LN) {
+  try {
+    await LN.createChannel({
+      id: 'ritmos',
+      name: 'Ritmos',
+      description: 'Lo que toca hoy',
+      importance: 3,
+      visibility: 1,
+      vibration: true
+    });
+  } catch {
+    // si el canal ya existe, Android lo ignora
+  }
+}
+
 export async function pedirPermiso() {
   const LN = await notificaciones();
   if (!LN) return false;
@@ -36,14 +51,7 @@ export async function programarAvisos(datos) {
     const p = await LN.checkPermissions();
     if (p.display !== 'granted') return;
 
-    await LN.createChannel({
-      id: 'ritmos',
-      name: 'Ritmos',
-      description: 'Lo que toca hoy',
-      importance: 3,
-      visibility: 1,
-      vibration: true
-    });
+    await crearCanal(LN);
 
     const pend = await LN.getPending();
     const viejas = (pend.notifications || [])
@@ -87,24 +95,87 @@ export async function programarAvisos(datos) {
 
 export async function probarAviso() {
   const LN = await notificaciones();
-  if (!LN) return false;
-  const ok = await pedirPermiso();
-  if (!ok) return false;
+  if (!LN) return { ok: false, error: 'Solo funciona en el teléfono' };
   try {
+    let p = await LN.checkPermissions();
+    if (p.display !== 'granted') p = await LN.requestPermissions();
+    if (p.display !== 'granted') return { ok: false, error: 'Notificaciones bloqueadas' };
+    await crearCanal(LN);
+    const at = new Date(Date.now() + 15000);
     await LN.schedule({
       notifications: [
         {
           id: 19999,
           title: 'Ritmos',
           body: 'Así se va a ver el aviso. Toca para abrir.',
-          schedule: { at: new Date(Date.now() + 10000), allowWhileIdle: true },
-          channelId: 'ritmos'
+          schedule: { at, allowWhileIdle: true },
+          channelId: 'ritmos',
+          isExactMandatory: true
         }
       ]
     });
-    return true;
+    const pend = await LN.getPending();
+    const enCola = (pend.notifications || []).filter((n) => n.id === 19999).length;
+    return { ok: true, enCola };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) };
+  }
+}
+
+export async function diagnostico() {
+  const LN = await notificaciones();
+  if (!LN) return { nativo: false };
+  const r = {
+    nativo: true,
+    permiso: null,
+    exactas: null,
+    canal: null,
+    pendientes: 0,
+    proxima: null,
+    error: null
+  };
+  try {
+    const p = await LN.checkPermissions();
+    r.permiso = p.display;
+  } catch (e) {
+    r.error = String((e && e.message) || e);
+  }
+  try {
+    const x = await LN.checkExactNotificationSetting();
+    r.exactas = x.exact_alarm;
   } catch {
-    return false;
+    r.exactas = 'no disponible';
+  }
+  try {
+    const ch = await LN.listChannels();
+    const canal = (ch.channels || []).find((c) => c.id === 'ritmos');
+    r.canal = canal ? canal.importance : null;
+  } catch {
+    r.canal = null;
+  }
+  try {
+    const p = await LN.getPending();
+    const lista = p.notifications || [];
+    r.pendientes = lista.length;
+    const fechas = lista
+      .map((n) => n.schedule && n.schedule.at)
+      .filter(Boolean)
+      .sort();
+    r.proxima = fechas[0] || null;
+  } catch {
+    r.pendientes = 0;
+  }
+  return r;
+}
+
+export async function abrirAjusteAlarmas() {
+  const LN = await notificaciones();
+  if (!LN) return null;
+  try {
+    const r = await LN.changeExactNotificationSetting();
+    return r.exact_alarm;
+  } catch {
+    return null;
   }
 }
 

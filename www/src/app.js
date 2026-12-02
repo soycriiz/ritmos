@@ -7,7 +7,7 @@ import {
   formatoFechaLarga,
   formatoFechaCorta
 } from './logica.js';
-import { programarAvisos, pedirPermiso, probarAviso, exportarJSON, esNativo } from './nativo.js';
+import { programarAvisos, pedirPermiso, probarAviso, diagnostico, abrirAjusteAlarmas, exportarJSON, esNativo } from './nativo.js';
 
 let datos = cargar();
 let vista = 'hoy';
@@ -201,8 +201,11 @@ function vistaAjustes() {
         )
         .join('')}
       <button class="btn btn--fantasma" data-action="permiso">Permitir notificaciones</button>
-      ${esNativo() ? '<button class="btn btn--fantasma" data-action="probar">Probar un aviso (10 s)</button>' : ''}
+      ${esNativo() ? '<button class="btn btn--fantasma" data-action="probar">Probar un aviso (15 s)</button>' : ''}
       <p class="nota">Si el aviso no llega, revisa en el sistema: Ajustes → Apps → Ritmos → Notificaciones y alarmas.</p>
+      <div id="diag" class="diag"></div>
+      ${esNativo() ? '<button class="btn btn--fantasma" data-action="diagnostico">Revisar avisos</button>' : ''}
+      ${esNativo() ? '<button class="btn btn--fantasma" data-action="alarmas">Abrir alarmas y recordatorios</button>' : ''}
     </section>
 
     <section class="bloque">
@@ -215,7 +218,7 @@ function vistaAjustes() {
     </section>
 
     <p class="nota nota--pie">Tus datos viven en este teléfono.<br>Sin cuenta, sin internet, sin publicidad.</p>
-    <p class="version">Ritmos 1.0</p>
+    <p class="version">Ritmos 1.0.1</p>
   `;
 }
 
@@ -424,6 +427,38 @@ function ocultarToast() {
   }, 200);
 }
 
+// ---------- Diagnóstico ----------
+
+function pintarDiagnostico(r) {
+  const el = document.getElementById('diag');
+  if (!el) return;
+  if (!r || r.nativo === false) {
+    el.innerHTML = '<p class="nota">Esto solo funciona dentro de la app en el teléfono.</p>';
+    return;
+  }
+  const fila = (k, v) => `<div class="diag__fila"><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
+  const hora = (iso) => {
+    try {
+      return new Intl.DateTimeFormat('es-CL', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit'
+      }).format(new Date(iso));
+    } catch {
+      return String(iso);
+    }
+  };
+  el.innerHTML = [
+    fila('Notificaciones', r.permiso === 'granted' ? 'permitidas' : r.permiso || '?'),
+    fila('Alarmas exactas', r.exactas === 'granted' ? 'permitidas' : r.exactas || '?'),
+    fila('Canal', r.canal === null ? 'todavía no existe' : `importancia ${r.canal}`),
+    fila('Avisos en cola', String(r.pendientes)),
+    r.proxima ? fila('Próximo', hora(r.proxima)) : '',
+    r.error ? fila('Error', r.error) : ''
+  ].join('');
+}
+
 // ---------- Eventos ----------
 
 document.addEventListener('click', (e) => {
@@ -460,11 +495,23 @@ document.addEventListener('click', (e) => {
   } else if (accion === 'exportar') {
     exportarJSON(`ritmos-${hoyISO()}.json`, JSON.stringify(datos, null, 2));
   } else if (accion === 'permiso') {
-    pedirPermiso().then((ok) =>
-      toast(ok ? 'Notificaciones activadas' : 'Revisa los permisos del sistema', false)
-    );
+    pedirPermiso().then((ok) => {
+      if (ok) programarAvisos(datos);
+      toast(ok ? 'Notificaciones activadas' : 'Revisa los permisos del sistema', false);
+    });
   } else if (accion === 'probar') {
-    probarAviso().then((ok) => toast(ok ? 'Aviso en 10 segundos' : 'Falta el permiso', false));
+    probarAviso().then((r) =>
+      toast(r.ok ? `Aviso en 15 s · ${r.enCola} en cola` : `No se pudo: ${r.error}`, false)
+    );
+  } else if (accion === 'diagnostico') {
+    diagnostico().then(pintarDiagnostico);
+  } else if (accion === 'alarmas') {
+    abrirAjusteAlarmas().then((estado) =>
+      toast(
+        estado === 'granted' ? 'Alarmas exactas activadas' : 'Revisa el permiso en el sistema',
+        false
+      )
+    );
   } else if (accion === 'borrar-todo') {
     if (!confirm('¿Borrar todos los ritmos? Esto no se puede deshacer.')) return;
     datos = {
