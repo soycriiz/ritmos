@@ -1,8 +1,10 @@
 // Puente con Android (Capacitor). En navegador todo cae a la versión web.
 
+import { Capacitor } from '@capacitor/core';
 import { sumarDias, diasEntre, hoyISO } from './logica.js';
 
-export const esNativo = () => Boolean(window.Capacitor?.isNativePlatform?.());
+// Se apoya en el puente nativo (androidBridge) y no solo en window.Capacitor.
+export const esNativo = () => Capacitor.isNativePlatform() || Boolean(window.androidBridge);
 
 async function notificaciones() {
   if (!esNativo()) return null;
@@ -138,11 +140,10 @@ export async function probarAviso() {
 
 export async function diagnostico() {
   const LN = await notificaciones();
-  const plataforma = (window.Capacitor && window.Capacitor.getPlatform && window.Capacitor.getPlatform()) ||
-    (window.androidBridge ? 'android' : 'web');
+  const plataforma = Capacitor.getPlatform() || (window.androidBridge ? 'android' : 'web');
   const r = {
     nativo: Boolean(LN),
-    puente: Boolean(window.Capacitor),
+    puente: Boolean(window.Capacitor || window.androidBridge),
     plataforma,
     permiso: null,
     exactas: null,
