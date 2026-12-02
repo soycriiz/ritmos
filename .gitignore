@@ -12,3 +12,4 @@ android/.idea/
 .firma/
 .DS_Store
 Thumbs.db
+.dist/
